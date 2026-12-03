@@ -1,0 +1,196 @@
+PANDUAN DEPLOY PUSTAKA EMAS DI UBUNTU + APACHE
+================================================
+
+Panduan ini dimulai setelah repository GitHub selesai di-clone. Contoh memakai
+Ubuntu Server, Apache, PHP dengan modul Apache, dan MySQL lokal. Sesuaikan nama
+domain, path repository, serta password sesuai server Anda.
+
+1. Pasang Apache, PHP, dan MySQL
+--------------------------------
+
+Jalankan:
+
+  sudo apt update
+  sudo apt install apache2 libapache2-mod-php php php-mysql php-curl php-mbstring php-xml mysql-server git
+
+Modul PHP Apache digunakan agar aturan .htaccess pada folder uploads bekerja.
+Lihat dokumentasi resmi Ubuntu tentang Apache dan PHP:
+https://ubuntu.com/server/docs/how-to/web-services/install-apache2/
+https://ubuntu.com/server/docs/how-to/web-services/install-php/
+
+2. Salin project ke direktori web
+---------------------------------
+
+Ganti /path/ke/perpustakaan-online dengan lokasi hasil clone Anda:
+
+  sudo mkdir -p /var/www/perpustakaan-online
+  sudo cp -a /path/ke/perpustakaan-online/. /var/www/perpustakaan-online/
+  sudo chown -R root:www-data /var/www/perpustakaan-online
+  sudo find /var/www/perpustakaan-online -type d -exec chmod 755 {} \;
+  sudo find /var/www/perpustakaan-online -type f -exec chmod 644 {} \;
+  sudo install -d -o www-data -g www-data -m 750 /var/www/perpustakaan-online/storage/books
+  sudo chown -R www-data:www-data /var/www/perpustakaan-online/public/uploads
+  sudo chmod 750 /var/www/perpustakaan-online/public/uploads
+
+DocumentRoot Apache nanti diarahkan ke folder public. Folder storage/books
+berada di luar DocumentRoot agar PDF tidak dapat diakses sebagai file publik.
+
+3. Buat database dan akun MySQL aplikasi
+----------------------------------------
+
+Buka konsol MySQL:
+
+  sudo mysql
+
+Masukkan SQL berikut. Ganti password dengan password database yang kuat:
+
+  CREATE DATABASE perpustakaan CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+  CREATE USER 'perpus_app'@'localhost' IDENTIFIED BY 'GANTI_PASSWORD_DATABASE';
+  GRANT ALL PRIVILEGES ON perpustakaan.* TO 'perpus_app'@'localhost';
+  FLUSH PRIVILEGES;
+  EXIT;
+
+Impor skema database dari folder project:
+
+  mysql -u perpus_app -p perpustakaan < /var/www/perpustakaan-online/database/schema.mysql.sql
+
+Masukkan password database saat diminta. Skema awal membuat akun demo:
+  Admin:   admin@perpus.test / Admin123!
+  Anggota: member@perpus.test / Member123!
+
+Ganti password akun demo sebelum situs dibuka untuk umum. Password disimpan
+sebagai hash di tabel users; jangan menyimpan password biasa di kolom password.
+Untuk mengganti password, buat hash baru di terminal (ganti teks contoh dengan
+password baru Anda):
+
+  php -r 'echo password_hash("PASSWORD_ADMIN_BARU", PASSWORD_DEFAULT), PHP_EOL;'
+
+Salin hash yang dicetak. Buka MySQL dengan `sudo mysql perpustakaan`, kemudian
+perbarui akun admin dengan hash tersebut:
+
+  UPDATE users SET password = 'TEMPEL_HASH_DI_SINI' WHERE email = 'admin@perpus.test';
+
+Ulangi cara yang sama untuk akun anggota jika akan dipakai. Akhiri konsol MySQL
+dengan `EXIT;`.
+
+4. Atur konfigurasi aplikasi
+----------------------------
+
+Buat file konfigurasi yang tidak dapat diakses dari web:
+
+  sudo nano /etc/perpustakaan.env
+
+Isi seperti ini dan sesuaikan nilai database:
+
+  APP_TZ=Asia/Jakarta
+  DEBUG_MODE=false
+  DB_HOST=localhost
+  DB_PORT=3306
+  DB_NAME=perpustakaan
+  DB_USER=perpus_app
+  DB_PASS=GANTI_PASSWORD_DATABASE
+  SESSION_DRIVER=db
+
+Jika belum memakai S3, biarkan konfigurasi AWS tidak diisi. Sampul akan
+disimpan di public/uploads dan PDF privat di storage/books. Penyimpanan lokal
+sesuai untuk satu server. Untuk beberapa server, siapkan S3 privat dan isi
+AWS_S3_BUCKET, AWS_REGION, AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, serta
+AWS_SESSION_TOKEN jika memakai kredensial sementara.
+
+Batasi izin file konfigurasi:
+
+  sudo chown root:www-data /etc/perpustakaan.env
+  sudo chmod 640 /etc/perpustakaan.env
+
+Atur batas unggah PDF (maksimal aplikasi 50 MB):
+
+  php -r 'echo PHP_MAJOR_VERSION.".".PHP_MINOR_VERSION, PHP_EOL;'
+
+Perintah di atas menampilkan versi PHP, misalnya 8.3. Ganti 8.3 pada path
+berikut dengan versi yang tampil, lalu edit php.ini Apache:
+
+  sudo nano /etc/php/8.3/apache2/php.ini
+
+Pastikan nilainya sekurangnya:
+
+  upload_max_filesize = 52M
+  post_max_size = 54M
+  memory_limit = 256M
+
+5. Buat VirtualHost Apache
+--------------------------
+
+Buat konfigurasi situs:
+
+  sudo nano /etc/apache2/sites-available/perpustakaan.conf
+
+Isi berikut. Ganti pustaka.example.com dengan domain Anda. Jika belum punya
+domain, Anda dapat memakai alamat IP server dan menghapus baris ServerName.
+
+  <VirtualHost *:80>
+      ServerName pustaka.example.com
+      DocumentRoot /var/www/perpustakaan-online/public
+
+      <Directory /var/www/perpustakaan-online/public>
+          Options FollowSymLinks
+          AllowOverride All
+          Require all granted
+      </Directory>
+
+      ErrorLog ${APACHE_LOG_DIR}/perpustakaan-error.log
+      CustomLog ${APACHE_LOG_DIR}/perpustakaan-access.log combined
+  </VirtualHost>
+
+Aktifkan situs dan muat ulang Apache:
+
+  sudo a2ensite perpustakaan.conf
+  sudo a2dissite 000-default.conf
+  sudo apache2ctl configtest
+  sudo systemctl reload apache2
+
+Pastikan configtest menampilkan "Syntax OK". Jika gagal, periksa file
+/var/log/apache2/perpustakaan-error.log.
+
+6. Buka akses jaringan dan HTTPS
+--------------------------------
+
+Jika UFW digunakan, izinkan SSH terlebih dahulu agar koneksi jarak jauh tetap
+terbuka, lalu izinkan web:
+
+  sudo ufw allow OpenSSH
+  sudo ufw allow 'Apache Full'
+  sudo ufw enable
+
+Untuk HTTPS, arahkan domain ke IP server terlebih dahulu, lalu jalankan:
+
+  sudo apt install certbot python3-certbot-apache
+  sudo certbot --apache -d pustaka.example.com
+
+Ikuti pertanyaan Certbot dan pilih pengalihan HTTP ke HTTPS.
+
+7. Buka dan cek aplikasi
+------------------------
+
+Buka http://pustaka.example.com atau alamat IP server. Masuk sebagai admin,
+unggah sampul dan PDF melalui menu Kelola Buku, lalu buat akun anggota dan
+pinjam buku tersebut. PDF tampil di halaman buku untuk admin dan anggota yang
+masih meminjam buku.
+
+Jika ada halaman error, cek log Apache:
+
+  sudo tail -n 100 /var/log/apache2/perpustakaan-error.log
+
+Jika unggah PDF gagal karena ukuran, pastikan upload_max_filesize dan
+post_max_size sudah diatur di php.ini Apache lalu jalankan:
+
+  sudo systemctl restart apache2
+
+Catatan keamanan
+----------------
+- Jangan aktifkan DEBUG_MODE di server publik.
+- Jangan commit .env atau /etc/perpustakaan.env ke GitHub.
+- Pastikan DocumentRoot menunjuk ke folder public, bukan root repository.
+- PDF privat tidak boleh diletakkan di dalam public/uploads.
+- Browser dapat menyimpan konten yang sudah ditampilkan; menyembunyikan tombol
+  unduh tidak dapat sepenuhnya mencegah tangkapan layar atau salinan halaman.
+- Backup database dan storage secara rutin.
