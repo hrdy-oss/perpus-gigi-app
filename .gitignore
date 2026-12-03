@@ -1,0 +1,4 @@
+.env
+database/local.sqlite
+public/uploads/*
+!public/uploads/.htaccess

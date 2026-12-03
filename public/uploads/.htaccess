@@ -1,0 +1,6 @@
+# Cegah eksekusi script di folder upload (fallback lokal jika S3 tidak dikonfigurasi)
+php_flag engine off
+RemoveHandler .php .phtml
+<FilesMatch "\.(php|phtml|phar)$">
+  Require all denied
+</FilesMatch>
