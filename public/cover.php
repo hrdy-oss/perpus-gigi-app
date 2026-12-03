@@ -60,12 +60,12 @@ $category = (string)($book['category'] ?? 'Umum');
 $id = (int)($_GET['id'] ?? 0);
 
 $palettes = [
-    ['#765300', '#B8860B'],
-    ['#3f5c8e', '#7c9ac8'],
-    ['#83495f', '#c18395'],
-    ['#3c6754', '#7aa98f'],
-    ['#76552f', '#b88c5b'],
-    ['#6B4D0B', '#A87B16'],
+    ['#FCDC2A', '#F7F6BB'],
+    ['#F7F6BB', '#FCDC2A'],
+    ['#FCDC2A', '#FCDC2A'],
+    ['#F7F6BB', '#F7F6BB'],
+    ['#FCDC2A', '#F7F6BB'],
+    ['#F7F6BB', '#FCDC2A'],
 ];
 $palette = $palettes[abs($id) % count($palettes)];
 
@@ -88,23 +88,23 @@ echo '<defs><linearGradient id="coverGradient" x1="0" y1="0" x2="1" y2="1">';
 echo '<stop offset="0" stop-color="' . $palette[0] . '"/><stop offset="1" stop-color="' . $palette[1] . '"/>';
 echo '</linearGradient></defs>';
 echo '<rect width="300" height="400" fill="url(#coverGradient)"/>';
-echo '<circle cx="255" cy="52" r="118" fill="#ffffff" opacity="0.075"/>';
-echo '<circle cx="24" cy="360" r="132" fill="#ffffff" opacity="0.055"/>';
-echo '<path d="M0 300 C70 265 145 330 300 272 L300 400 L0 400 Z" fill="#ffffff" opacity="0.045"/>';
-echo '<rect x="18" y="18" width="264" height="364" rx="9" fill="none" stroke="#ffffff" stroke-opacity="0.16"/>';
-echo '<text x="150" y="52" text-anchor="middle" fill="#ffffff" fill-opacity="0.62" font-family="Inter, Arial, sans-serif" font-size="8" font-weight="700" letter-spacing="3.2">PUSTAKA EMAS</text>';
-echo '<g opacity="0.55"><circle cx="150" cy="92" r="23" fill="#ffffff" fill-opacity="0.08" stroke="#ffffff" stroke-opacity="0.3"/>';
-echo '<g fill="none" stroke="#ffffff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">';
+echo '<circle cx="255" cy="52" r="118" fill="#114232" opacity="0.075"/>';
+echo '<circle cx="24" cy="360" r="132" fill="#114232" opacity="0.055"/>';
+echo '<path d="M0 300 C70 265 145 330 300 272 L300 400 L0 400 Z" fill="#114232" opacity="0.045"/>';
+echo '<rect x="18" y="18" width="264" height="364" rx="9" fill="none" stroke="#114232" stroke-opacity="0.16"/>';
+echo '<text x="150" y="52" text-anchor="middle" fill="#114232" fill-opacity="0.62" font-family="Inter, Arial, sans-serif" font-size="8" font-weight="700" letter-spacing="3.2">PUSTAKA EMAS</text>';
+echo '<g opacity="0.55"><circle cx="150" cy="92" r="23" fill="#114232" fill-opacity="0.08" stroke="#114232" stroke-opacity="0.3"/>';
+echo '<g fill="none" stroke="#114232" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">';
 echo '<path d="M150 82v19"/><path d="M139 99a1 1 0 0 1-1-1V86a1 1 0 0 1 1-1h4a6 6 0 0 1 6 6 6 6 0 0 1 6-6h4a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1h-4a4 4 0 0 0-4 4 4 4 0 0 0-4-4z" transform="translate(1 -2) scale(0.82) translate(31 19)"/>';
 echo '</g></g>';
-echo '<g fill="#ffffff" font-family="Plus Jakarta Sans, Inter, Arial, sans-serif" font-weight="700" text-anchor="middle">';
+echo '<g fill="#114232" font-family="Plus Jakarta Sans, Inter, Arial, sans-serif" font-weight="700" text-anchor="middle">';
 foreach ($titleLines as $i => $line) {
     echo '<text x="150" y="' . ($startY + ($i * $lineHeight)) . '" font-size="21" letter-spacing="-0.4">' . $esc($line) . '</text>';
 }
 echo '</g>';
 $authorY = 332;
 if ($lineCount >= 3) $authorY = 350;
-echo '<line x1="112" y1="' . ($authorY - 24) . '" x2="188" y2="' . ($authorY - 24) . '" stroke="#ffffff" stroke-opacity="0.26" stroke-width="1"/>';
-echo '<text x="150" y="' . $authorY . '" text-anchor="middle" fill="#ffffff" fill-opacity="0.85" font-family="Inter, Arial, sans-serif" font-size="10.5" font-weight="600">' . $safeAuthor . '</text>';
-echo '<text x="150" y="' . ($authorY + 20) . '" text-anchor="middle" fill="#ffffff" fill-opacity="0.55" font-family="Inter, Arial, sans-serif" font-size="7.5" font-weight="700" letter-spacing="1.6">' . $safeCategory . '</text>';
+echo '<line x1="112" y1="' . ($authorY - 24) . '" x2="188" y2="' . ($authorY - 24) . '" stroke="#114232" stroke-opacity="0.26" stroke-width="1"/>';
+echo '<text x="150" y="' . $authorY . '" text-anchor="middle" fill="#114232" fill-opacity="0.85" font-family="Inter, Arial, sans-serif" font-size="10.5" font-weight="600">' . $safeAuthor . '</text>';
+echo '<text x="150" y="' . ($authorY + 20) . '" text-anchor="middle" fill="#114232" fill-opacity="0.55" font-family="Inter, Arial, sans-serif" font-size="7.5" font-weight="700" letter-spacing="1.6">' . $safeCategory . '</text>';
 echo '</svg>';

@@ -110,7 +110,7 @@ page_heading('Kelola Buku', 'Tambah, ubah, dan hapus koleksi. Data dan validasi 
                 </div>
               </div>
             </td>
-            <td data-label="Kategori"><span class="badge badge--gold"><?= e($b['category']) ?></span></td>
+            <td data-label="Kategori"><span class="badge badge--brand"><?= e($b['category']) ?></span></td>
             <td data-label="Stok">
               <span class="badge <?= $stock <= 0 ? 'badge--danger' : ($stock <= 1 ? 'badge--warning' : 'badge--success') ?>"><?= $stock <= 0 ? 'Habis' : 'Stok ' . $stock ?></span>
             </td>

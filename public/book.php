@@ -76,7 +76,7 @@ page_header($b['title'], ['active' => 'catalog-books']);
 
   <article class="detail-panel">
     <div class="detail-topline">
-      <span class="badge badge--gold"><?= e($b['category']) ?></span>
+      <span class="badge badge--brand"><?= e($b['category']) ?></span>
       <?php if ($loanCount > 0): ?><span class="badge badge--neutral badge--plain"><?= icon('repeat', 12) ?> <?= $loanCount ?> peminjaman</span><?php endif; ?>
       <?php if ($isMine): ?><span class="badge badge--info">Sedang Anda pinjam</span><?php endif; ?>
     </div>
