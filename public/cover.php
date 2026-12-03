@@ -60,12 +60,12 @@ $category = (string)($book['category'] ?? 'Umum');
 $id = (int)($_GET['id'] ?? 0);
 
 $palettes = [
-    ['#5a3585', '#9165bd'],
+    ['#765300', '#B8860B'],
     ['#3f5c8e', '#7c9ac8'],
     ['#83495f', '#c18395'],
     ['#3c6754', '#7aa98f'],
     ['#76552f', '#b88c5b'],
-    ['#52427f', '#8e7bc0'],
+    ['#6B4D0B', '#A87B16'],
 ];
 $palette = $palettes[abs($id) % count($palettes)];
 

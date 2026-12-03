@@ -17,13 +17,14 @@ AWS_SECRET_ACCESS_KEY="XXXX"
 AWS_SESSION_TOKEN=""        # isi jika kredensial lab sementara (ASIA...)
 #####################################################
 
-dnf install -y httpd php8.2 php8.2-mysqlnd php8.2-pdo php8.2-mbstring php8.2-xml mariadb105 git
+dnf install -y httpd php8.2 php8.2-mysqlnd php8.2-pdo php8.2-mbstring php8.2-xml php8.2-curl mariadb105 git
 
 # Kode aplikasi; DocumentRoot diarahkan ke folder public/
 git clone "$REPO_URL" /var/www/app
 rm -rf /var/www/html
 ln -s /var/www/app/public /var/www/html
 chown -R apache:apache /var/www/app/public/uploads
+install -d -o apache -g apache -m 750 /var/www/app/storage/books
 
 # Konfigurasi di luar DocumentRoot (dibaca aplikasi pada setiap request)
 cat > /etc/perpustakaan.env <<ENVFILE
@@ -41,13 +42,14 @@ ENVFILE
 chown root:apache /etc/perpustakaan.env
 chmod 640 /etc/perpustakaan.env
 
-printf 'upload_max_filesize=3M\npost_max_size=4M\n' > /etc/php.d/99-perpus.ini
+printf 'upload_max_filesize=52M\npost_max_size=54M\nmemory_limit=256M\n' > /etc/php.d/99-perpus.ini
 
 systemctl enable --now httpd
 
 # Impor skema (idempotent, aman dijalankan banyak instance sekaligus). Ulangi sampai RDS siap.
 for i in $(seq 1 30); do
-  if mysql -h "$DB_HOST" -u "$DB_USER" -p"$DB_PASS" "$DB_NAME" < /var/www/app/database/schema.mysql.sql; then
+  if mysql -h "$DB_HOST" -u "$DB_USER" -p"$DB_PASS" "$DB_NAME" < /var/www/app/database/schema.mysql.sql \
+    && mysql -h "$DB_HOST" -u "$DB_USER" -p"$DB_PASS" "$DB_NAME" < /var/www/app/database/migrate-book-pdf.mysql.sql; then
     echo "Skema berhasil diimpor"; break
   fi
   echo "RDS belum siap ($i/30)"; sleep 10

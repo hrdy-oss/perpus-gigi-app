@@ -110,7 +110,7 @@ page_heading('Pinjaman Saya', 'Pantau buku yang sedang dipinjam, jatuh tempo, da
               <?php elseif ($isLate): ?>
                 <span class="badge badge--danger">Terlambat</span>
               <?php else: ?>
-                <span class="badge badge--purple">Dipinjam</span>
+                <span class="badge badge--gold">Dipinjam</span>
               <?php endif; ?>
             </td>
             <td data-label="Aksi">

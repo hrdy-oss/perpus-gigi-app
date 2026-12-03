@@ -17,6 +17,8 @@ CREATE TABLE IF NOT EXISTS books (
   description TEXT NULL,
   stock INT NOT NULL DEFAULT 1,
   cover_key VARCHAR(255) NULL,
+  content_key VARCHAR(255) NULL,
+  content_size BIGINT UNSIGNED NULL,
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   INDEX idx_books_category (category),
   INDEX idx_books_title (title)

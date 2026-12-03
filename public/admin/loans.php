@@ -120,7 +120,7 @@ page_heading('Semua Pinjaman', 'Pantau transaksi anggota dan catat pengembalian 
               <?php elseif ($late): ?>
                 <span class="badge badge--danger">Terlambat</span>
               <?php else: ?>
-                <span class="badge badge--purple">Dipinjam</span>
+                <span class="badge badge--gold">Dipinjam</span>
               <?php endif; ?>
             </td>
             <td data-label="Aksi">

@@ -3,7 +3,7 @@ require __DIR__ . '/../../src/bootstrap.php';
 require_admin();
 
 $id = (int)($_GET['id'] ?? 0);
-$b = ['title' => '', 'author' => '', 'isbn' => '', 'category' => 'Umum', 'description' => '', 'stock' => 1, 'cover_key' => null];
+$b = ['title' => '', 'author' => '', 'isbn' => '', 'category' => 'Umum', 'description' => '', 'stock' => 1, 'cover_key' => null, 'content_key' => null, 'content_size' => null];
 if ($id) {
     $st = db()->prepare('SELECT * FROM books WHERE id = ?');
     $st->execute([$id]);
@@ -17,24 +17,42 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         trim($_POST['category'] ?? '') ?: 'Umum', trim($_POST['description'] ?? '') ?: null, max(0, (int)($_POST['stock'] ?? 0)),
     ];
     if ($f[0] === '' || $f[1] === '') { flash('Judul dan penulis wajib diisi.', 'err'); redirect($_SERVER['REQUEST_URI']); }
+    $newCover = null;
+    $newPdf = null;
     try {
         $cover = $b['cover_key'];
         if (!empty($_FILES['cover']['name'])) {
             $new = store_cover($_FILES['cover']);
-            delete_cover($cover);
+            $newCover = $new;
             $cover = $new;
         }
-        if ($id) {
-            db()->prepare('UPDATE books SET title=?, author=?, isbn=?, category=?, description=?, stock=?, cover_key=? WHERE id=?')
-                ->execute([...$f, $cover, $id]);
-        } else {
-            db()->prepare('INSERT INTO books (title, author, isbn, category, description, stock, cover_key, created_at) VALUES (?,?,?,?,?,?,?,?)')
-                ->execute([...$f, $cover, date('Y-m-d H:i:s')]);
+        $pdfKey = $b['content_key'];
+        $pdfSize = $b['content_size'];
+        if (!empty($_FILES['book_pdf']['name'])) {
+            $storedPdf = store_book_pdf($_FILES['book_pdf']);
+            $newPdf = $storedPdf['key'];
+            $pdfKey = $storedPdf['key'];
+            $pdfSize = $storedPdf['size'];
+        } elseif (!empty($_POST['remove_pdf'])) {
+            $pdfKey = null;
+            $pdfSize = null;
         }
+        if ($id) {
+            db()->prepare('UPDATE books SET title=?, author=?, isbn=?, category=?, description=?, stock=?, cover_key=?, content_key=?, content_size=? WHERE id=?')
+                ->execute([...$f, $cover, $pdfKey, $pdfSize, $id]);
+        } else {
+            db()->prepare('INSERT INTO books (title, author, isbn, category, description, stock, cover_key, content_key, content_size, created_at) VALUES (?,?,?,?,?,?,?,?,?,?)')
+                ->execute([...$f, $cover, $pdfKey, $pdfSize, date('Y-m-d H:i:s')]);
+        }
+        if ($newCover && $b['cover_key'] !== $newCover) delete_cover($b['cover_key']);
+        if ($b['content_key'] !== $pdfKey) delete_book_pdf($b['content_key']);
         flash('Buku disimpan.');
         redirect('/admin/books.php');
-    } catch (RuntimeException $ex) {
-        flash($ex->getMessage(), 'err');
+    } catch (Throwable $ex) {
+        if ($newCover) delete_cover($newCover);
+        if ($newPdf) delete_book_pdf($newPdf);
+        error_log('book-form: ' . $ex->getMessage());
+        flash($ex instanceof RuntimeException ? $ex->getMessage() : 'Buku gagal disimpan. Periksa konfigurasi database dan penyimpanan.', 'err');
         redirect($_SERVER['REQUEST_URI']);
     }
 }
@@ -106,9 +124,29 @@ page_heading($id ? 'Ubah Buku' : 'Tambah Buku', $id ? 'Perbarui informasi buku t
     </div>
 
     <div class="form-card">
+      <h2 class="form-section-title">Isi Buku (PDF)</h2>
+      <?php if (!empty($b['content_key'])): ?>
+        <p class="detail-rule"><?= icon('check-circle', 14) ?><span>PDF tersedia · <?= number_format(((int)$b['content_size']) / 1048576, 1) ?> MB</span></p>
+        <label class="hint" style="display:flex;align-items:center;gap:7px;margin:10px 0">
+          <input type="checkbox" name="remove_pdf" value="1"> Hapus PDF saat menyimpan
+        </label>
+      <?php else: ?>
+        <p class="hint" style="margin-bottom:10px">Belum ada PDF untuk buku ini.</p>
+      <?php endif; ?>
+      <div class="file-drop">
+        <?= icon('upload', 22) ?>
+        <strong><?= !empty($b['content_key']) ? 'Ganti PDF' : 'Unggah PDF buku' ?></strong>
+        <p>PDF · maksimal 50 MB</p>
+        <input type="file" name="book_pdf" accept="application/pdf,.pdf" aria-label="Pilih isi buku PDF" style="margin-top:10px;font-size:11px">
+      </div>
+      <p class="hint" style="margin-top:10px">PDF hanya dapat dibaca anggota yang sedang meminjam buku ini.</p>
+    </div>
+
+    <div class="form-card">
       <h2 class="form-section-title">Ringkasan</h2>
       <div class="detail-rule"><?= icon('shield', 14) ?><span>Validasi judul dan penulis tetap dijalankan oleh sistem.</span></div>
       <div class="detail-rule"><?= icon('image', 14) ?><span>Sampul disimpan ke S3 atau penyimpanan lokal sesuai konfigurasi.</span></div>
+      <div class="detail-rule"><?= icon('book-open', 14) ?><span>PDF disimpan privat dan aksesnya mengikuti status pinjaman anggota.</span></div>
       <div class="detail-rule"><?= icon('check-circle', 14) ?><span>Perubahan langsung tampil di katalog setelah disimpan.</span></div>
     </div>
   </div>

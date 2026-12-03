@@ -184,6 +184,57 @@ function delete_cover(?string $key): void
     } catch (Throwable $e) { error_log('delete_cover: ' . $e->getMessage()); }
 }
 
+/** Simpan PDF buku secara privat; batas ukuran 50 MB. */
+function store_book_pdf(array $file): array
+{
+    if (($file['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) {
+        throw new RuntimeException('Upload PDF gagal (kode ' . (int)($file['error'] ?? -1) . ').');
+    }
+    $size = (int)($file['size'] ?? 0);
+    if ($size <= 0 || $size > 50 * 1024 * 1024) {
+        throw new RuntimeException('Ukuran PDF harus lebih dari 0 dan maksimal 50 MB.');
+    }
+    $tmp = (string)($file['tmp_name'] ?? '');
+    if (!is_uploaded_file($tmp) || (new finfo(FILEINFO_MIME_TYPE))->file($tmp) !== 'application/pdf') {
+        throw new RuntimeException('File harus berupa PDF yang valid.');
+    }
+    $handle = fopen($tmp, 'rb');
+    $signature = $handle ? fread($handle, 5) : false;
+    if ($handle) fclose($handle);
+    if ($signature !== '%PDF-') throw new RuntimeException('File PDF tidak memiliki signature yang valid.');
+
+    $name = bin2hex(random_bytes(16)) . '.pdf';
+    if ($s3 = s3()) {
+        $body = file_get_contents($tmp);
+        if ($body === false) throw new RuntimeException('PDF tidak dapat dibaca.');
+        $key = 's3:books/' . $name;
+        $s3->put(substr($key, 3), $body, 'application/pdf');
+        return ['key' => $key, 'size' => $size];
+    }
+
+    $dir = env('BOOK_STORAGE_DIR', dirname(__DIR__) . '/storage/books');
+    if (!is_dir($dir) && !@mkdir($dir, 0750, true) && !is_dir($dir)) {
+        throw new RuntimeException('Folder penyimpanan PDF tidak dapat dibuat.');
+    }
+    if (!is_writable($dir) || !move_uploaded_file($tmp, rtrim($dir, '/') . '/' . $name)) {
+        throw new RuntimeException('PDF tidak dapat disimpan di server.');
+    }
+    return ['key' => 'local:' . $name, 'size' => $size];
+}
+
+function delete_book_pdf(?string $key): void
+{
+    if (!$key) return;
+    try {
+        if (str_starts_with($key, 's3:') && ($s3 = s3())) {
+            $s3->delete(substr($key, 3));
+        } elseif (str_starts_with($key, 'local:')) {
+            $dir = env('BOOK_STORAGE_DIR', dirname(__DIR__) . '/storage/books');
+            @unlink(rtrim($dir, '/') . '/' . basename(substr($key, 6)));
+        }
+    } catch (Throwable $e) { error_log('delete_book_pdf: ' . $e->getMessage()); }
+}
+
 /* ---------- INFO INSTANCE (untuk demo load balancer) ---------- */
 function instance_id(): string
 {

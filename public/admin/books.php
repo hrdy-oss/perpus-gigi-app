@@ -5,11 +5,12 @@ require_admin();
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_check();
     $id = (int)$_POST['id'];
-    $st = db()->prepare('SELECT cover_key FROM books WHERE id = ?');
+    $st = db()->prepare('SELECT cover_key, content_key FROM books WHERE id = ?');
     $st->execute([$id]);
-    if (($key = $st->fetchColumn()) !== false) {
+    if ($book = $st->fetch()) {
         db()->prepare('DELETE FROM books WHERE id = ?')->execute([$id]);
-        delete_cover($key);
+        delete_cover($book['cover_key']);
+        delete_book_pdf($book['content_key']);
         flash('Buku dihapus.');
     }
     redirect('/admin/books.php');
@@ -109,7 +110,7 @@ page_heading('Kelola Buku', 'Tambah, ubah, dan hapus koleksi. Data dan validasi 
                 </div>
               </div>
             </td>
-            <td data-label="Kategori"><span class="badge badge--purple"><?= e($b['category']) ?></span></td>
+            <td data-label="Kategori"><span class="badge badge--gold"><?= e($b['category']) ?></span></td>
             <td data-label="Stok">
               <span class="badge <?= $stock <= 0 ? 'badge--danger' : ($stock <= 1 ? 'badge--warning' : 'badge--success') ?>"><?= $stock <= 0 ? 'Habis' : 'Stok ' . $stock ?></span>
             </td>

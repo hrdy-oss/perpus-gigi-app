@@ -89,6 +89,56 @@ class S3
         $this->request('DELETE', $objKey);
     }
 
+    /** Baca objek privat lewat server agar pemeriksaan izin berlaku pada tiap request/range. */
+    public function get(string $objKey, ?string $range = null): array
+    {
+        if ($range !== null && $range !== '' && !preg_match('/^bytes=(?:[0-9]+-[0-9]*|-[0-9]+)$/D', $range)) {
+            throw new InvalidArgumentException('Rentang byte tidak valid.');
+        }
+        [$host, $path, $scheme] = $this->hostAndPath($objKey);
+        $amzDate = gmdate('Ymd\THis\Z');
+        $date = substr($amzDate, 0, 8);
+        $hash = hash('sha256', '');
+        $h = ['host' => $host, 'x-amz-content-sha256' => $hash, 'x-amz-date' => $amzDate];
+        if ($range !== null && $range !== '') $h['range'] = $range;
+        if ($this->token) $h['x-amz-security-token'] = $this->token;
+        ksort($h);
+        $canonHeaders = '';
+        foreach ($h as $k => $v) $canonHeaders .= $k . ':' . trim($v) . "\n";
+        $signed = implode(';', array_keys($h));
+        $canon = "GET\n$path\n\n$canonHeaders\n$signed\n$hash";
+        $scope = "$date/{$this->region}/s3/aws4_request";
+        $sts = "AWS4-HMAC-SHA256\n$amzDate\n$scope\n" . hash('sha256', $canon);
+        $sig = hash_hmac('sha256', $sts, $this->signingKey($date));
+
+        $curlHeaders = [];
+        foreach ($h as $k => $v) if ($k !== 'host') $curlHeaders[] = "$k: $v";
+        $curlHeaders[] = "Authorization: AWS4-HMAC-SHA256 Credential={$this->key}/$scope, SignedHeaders=$signed, Signature=$sig";
+        $responseHeaders = [];
+        $ch = curl_init("$scheme://$host$path");
+        curl_setopt_array($ch, [
+            CURLOPT_HTTPGET => true,
+            CURLOPT_HTTPHEADER => $curlHeaders,
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_TIMEOUT => 60,
+            CURLOPT_CONNECTTIMEOUT => 5,
+            CURLOPT_HEADERFUNCTION => static function ($curl, string $line) use (&$responseHeaders): int {
+                $length = strlen($line);
+                if (str_contains($line, ':')) {
+                    [$name, $value] = explode(':', $line, 2);
+                    $responseHeaders[strtolower(trim($name))] = trim($value);
+                }
+                return $length;
+            },
+        ]);
+        $body = curl_exec($ch);
+        $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        $err = curl_error($ch);
+        curl_close($ch);
+        if ($body === false) throw new RuntimeException("S3 tidak terjangkau: $err");
+        return ['status' => $code, 'body' => $body, 'headers' => $responseHeaders];
+    }
+
     /** URL sementara untuk membaca objek dari bucket privat. */
     public function presign(string $objKey, int $expires = 300, ?int $now = null): string
     {

@@ -40,10 +40,12 @@ $lc->execute([$id]);
 $loanCount = (int)$lc->fetchColumn();
 
 $isMine = false;
+$canReadPdf = false;
 if ($viewer) {
     $mine = db()->prepare('SELECT COUNT(*) FROM loans WHERE user_id = ? AND book_id = ? AND returned_at IS NULL');
     $mine->execute([$viewer['id'], $id]);
     $isMine = (int)$mine->fetchColumn() > 0;
+    $canReadPdf = $viewer['role'] === 'member' && $isMine && !empty($b['content_key']);
 }
 
 $rel = db()->prepare('SELECT id, title, author, category, stock FROM books WHERE category = ? AND id <> ? ORDER BY title LIMIT 4');
@@ -74,7 +76,7 @@ page_header($b['title'], ['active' => 'catalog-books']);
 
   <article class="detail-panel">
     <div class="detail-topline">
-      <span class="badge badge--purple"><?= e($b['category']) ?></span>
+      <span class="badge badge--gold"><?= e($b['category']) ?></span>
       <?php if ($loanCount > 0): ?><span class="badge badge--neutral badge--plain"><?= icon('repeat', 12) ?> <?= $loanCount ?> peminjaman</span><?php endif; ?>
       <?php if ($isMine): ?><span class="badge badge--info">Sedang Anda pinjam</span><?php endif; ?>
     </div>
@@ -91,6 +93,14 @@ page_header($b['title'], ['active' => 'catalog-books']);
 
     <h2 class="detail-desc-title">Deskripsi</h2>
     <p class="detail-desc"><?= nl2br(e($b['description'] ?: 'Belum ada deskripsi.')) ?></p>
+
+    <?php if ($canReadPdf): ?>
+      <div class="borrow-actions" style="margin:18px 0">
+        <a class="btn" href="/read-book.php?id=<?= (int)$b['id'] ?>" target="_blank" rel="noopener"><?= icon('book-open', 16) ?> Baca buku (PDF)</a>
+      </div>
+    <?php elseif ($viewer && $viewer['role'] === 'member' && !empty($b['content_key'])): ?>
+      <p class="hint" style="margin:18px 0">PDF dapat dibaca selama Anda meminjam buku ini.</p>
+    <?php endif; ?>
 
     <div class="borrow-card">
       <?php if ($stock <= 0): ?>

@@ -90,7 +90,7 @@ page_header('Dashboard Admin', ['active' => 'admin-dashboard']);
               <td data-label="Status">
                 <?php if ($l['returned_at']): ?><span class="badge badge--success">Dikembalikan</span>
                 <?php elseif ($late): ?><span class="badge badge--danger">Terlambat</span>
-                <?php else: ?><span class="badge badge--purple">Dipinjam</span><?php endif; ?>
+                <?php else: ?><span class="badge badge--gold">Dipinjam</span><?php endif; ?>
               </td>
             </tr>
           <?php endforeach; ?>
@@ -107,7 +107,7 @@ page_header('Dashboard Admin', ['active' => 'admin-dashboard']);
             <a class="mini-book" href="/book.php?id=<?= (int)$tb['id'] ?>">
               <img src="/cover.php?id=<?= (int)$tb['id'] ?>" alt="" loading="lazy">
               <span class="mini-book-meta"><strong><?= e($tb['title']) ?></strong><span><?= e($tb['author']) ?></span></span>
-              <span class="badge badge--purple badge--plain"><?= (int)$tb['loan_count'] ?>x</span>
+              <span class="badge badge--gold badge--plain"><?= (int)$tb['loan_count'] ?>x</span>
             </a>
           <?php endforeach; ?>
           <?php if (!$topBooks): ?><p class="table-sub">Belum ada data buku.</p><?php endif; ?>

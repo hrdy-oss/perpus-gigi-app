@@ -150,7 +150,7 @@ function page_header(string $title, array $opts = []): void
 
     echo '<!doctype html><html lang="id"><head><meta charset="utf-8">';
     echo '<meta name="viewport" content="width=device-width,initial-scale=1">';
-    echo '<meta name="theme-color" content="#7545A5">';
+    echo '<meta name="theme-color" content="#F2B705">';
     echo '<title>' . e($title) . ' · Pustaka Emas</title>';
     echo '<link rel="icon" type="image/svg+xml" href="/assets/favicon.svg">';
     echo '<link rel="preconnect" href="https://fonts.googleapis.com">';
