@@ -45,7 +45,7 @@ if ($viewer) {
     $mine = db()->prepare('SELECT COUNT(*) FROM loans WHERE user_id = ? AND book_id = ? AND returned_at IS NULL');
     $mine->execute([$viewer['id'], $id]);
     $isMine = (int)$mine->fetchColumn() > 0;
-    $canReadPdf = $viewer['role'] === 'member' && $isMine && !empty($b['content_key']);
+    $canReadPdf = !empty($b['content_key']) && ($viewer['role'] === 'admin' || ($viewer['role'] === 'member' && $isMine));
 }
 
 $rel = db()->prepare('SELECT id, title, author, category, stock FROM books WHERE category = ? AND id <> ? ORDER BY title LIMIT 4');
@@ -96,7 +96,7 @@ page_header($b['title'], ['active' => 'catalog-books']);
 
     <?php if ($canReadPdf): ?>
       <div class="borrow-actions" style="margin:18px 0">
-        <a class="btn" href="/read-book.php?id=<?= (int)$b['id'] ?>" target="_blank" rel="noopener"><?= icon('book-open', 16) ?> Baca buku (PDF)</a>
+        <a class="btn" href="#pdf-reader"><?= icon('book-open', 16) ?> Baca buku (PDF)</a>
       </div>
     <?php elseif ($viewer && $viewer['role'] === 'member' && !empty($b['content_key'])): ?>
       <p class="hint" style="margin:18px 0">PDF dapat dibaca selama Anda meminjam buku ini.</p>
@@ -142,6 +142,19 @@ page_header($b['title'], ['active' => 'catalog-books']);
     </div>
   </article>
 </div>
+
+<?php if ($canReadPdf): ?>
+<section class="pdf-reader" id="pdf-reader" aria-labelledby="pdf-reader-title">
+  <div class="section-head">
+    <div><h2 id="pdf-reader-title">Pratinjau isi buku</h2><p>PDF ditampilkan di halaman ini.</p></div>
+  </div>
+  <iframe
+    class="pdf-reader-frame"
+    src="/read-book.php?id=<?= (int)$b['id'] ?>#toolbar=0&navpanes=0&scrollbar=0"
+    title="Pratinjau PDF <?= e($b['title']) ?>"
+    loading="lazy"></iframe>
+</section>
+<?php endif; ?>
 
 <?php if ($related): ?>
 <section style="margin-top:32px" aria-labelledby="related-title">

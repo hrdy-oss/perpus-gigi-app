@@ -6,17 +6,19 @@ if (!$user) {
     flash('Silakan login untuk membaca buku.', 'err');
     redirect('/login.php');
 }
-if ($user['role'] !== 'member') {
+if (!in_array($user['role'], ['admin', 'member'], true)) {
     http_response_code(403);
-    exit('PDF hanya tersedia untuk anggota yang sedang meminjam buku ini.');
+    exit('Akun ini tidak memiliki izin untuk membaca PDF.');
 }
 
 $id = (int)($_GET['id'] ?? 0);
-$loan = db()->prepare('SELECT 1 FROM loans WHERE book_id = ? AND user_id = ? AND returned_at IS NULL LIMIT 1');
-$loan->execute([$id, $user['id']]);
-if (!$loan->fetchColumn()) {
-    http_response_code(403);
-    exit('Anda harus sedang meminjam buku ini untuk membacanya.');
+if ($user['role'] === 'member') {
+    $loan = db()->prepare('SELECT 1 FROM loans WHERE book_id = ? AND user_id = ? AND returned_at IS NULL LIMIT 1');
+    $loan->execute([$id, $user['id']]);
+    if (!$loan->fetchColumn()) {
+        http_response_code(403);
+        exit('Anda harus sedang meminjam buku ini untuk membacanya.');
+    }
 }
 
 $book = db()->prepare('SELECT content_key FROM books WHERE id = ? AND content_key IS NOT NULL');

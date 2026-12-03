@@ -127,6 +127,8 @@ page_heading($id ? 'Ubah Buku' : 'Tambah Buku', $id ? 'Perbarui informasi buku t
       <h2 class="form-section-title">Isi Buku (PDF)</h2>
       <?php if (!empty($b['content_key'])): ?>
         <p class="detail-rule"><?= icon('check-circle', 14) ?><span>PDF tersedia · <?= number_format(((int)$b['content_size']) / 1048576, 1) ?> MB</span></p>
+        <a class="btn btn--soft btn--sm" href="/book.php?id=<?= (int)$id ?>#pdf-reader"><?= icon('book-open', 14) ?> Pratinjau PDF
+        </a>
         <label class="hint" style="display:flex;align-items:center;gap:7px;margin:10px 0">
           <input type="checkbox" name="remove_pdf" value="1"> Hapus PDF saat menyimpan
         </label>
@@ -139,14 +141,14 @@ page_heading($id ? 'Ubah Buku' : 'Tambah Buku', $id ? 'Perbarui informasi buku t
         <p>PDF · maksimal 50 MB</p>
         <input type="file" name="book_pdf" accept="application/pdf,.pdf" aria-label="Pilih isi buku PDF" style="margin-top:10px;font-size:11px">
       </div>
-      <p class="hint" style="margin-top:10px">PDF hanya dapat dibaca anggota yang sedang meminjam buku ini.</p>
+      <p class="hint" style="margin-top:10px">Admin dapat membaca PDF. Anggota dapat membacanya selama masih meminjam buku.</p>
     </div>
 
     <div class="form-card">
       <h2 class="form-section-title">Ringkasan</h2>
       <div class="detail-rule"><?= icon('shield', 14) ?><span>Validasi judul dan penulis tetap dijalankan oleh sistem.</span></div>
       <div class="detail-rule"><?= icon('image', 14) ?><span>Sampul disimpan ke S3 atau penyimpanan lokal sesuai konfigurasi.</span></div>
-      <div class="detail-rule"><?= icon('book-open', 14) ?><span>PDF disimpan privat dan aksesnya mengikuti status pinjaman anggota.</span></div>
+      <div class="detail-rule"><?= icon('book-open', 14) ?><span>PDF disimpan privat; admin dapat membacanya dan anggota hanya saat pinjaman aktif.</span></div>
       <div class="detail-rule"><?= icon('check-circle', 14) ?><span>Perubahan langsung tampil di katalog setelah disimpan.</span></div>
     </div>
   </div>

@@ -17,7 +17,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     redirect('/my-loans.php');
 }
 
-$st = db()->prepare('SELECT l.*, b.id AS book_id, b.title, b.author FROM loans l JOIN books b ON b.id = l.book_id WHERE l.user_id = ? ORDER BY l.id DESC');
+$st = db()->prepare('SELECT l.*, b.id AS book_id, b.title, b.author, b.content_key FROM loans l JOIN books b ON b.id = l.book_id WHERE l.user_id = ? ORDER BY l.id DESC');
 $st->execute([$u['id']]);
 $loans = $st->fetchAll();
 
@@ -116,6 +116,9 @@ page_heading('Pinjaman Saya', 'Pantau buku yang sedang dipinjam, jatuh tempo, da
             <td data-label="Aksi">
               <div class="cell-actions">
                 <?php if (!$isReturned): ?>
+                  <?php if (!empty($l['content_key'])): ?>
+                    <a class="btn btn--soft btn--sm" href="/book.php?id=<?= (int)$l['book_id'] ?>#pdf-reader"><?= icon('book-open', 14) ?> Baca Buku</a>
+                  <?php endif; ?>
                   <form method="post" data-confirm="Kembalikan buku “<?= e($l['title']) ?>” sekarang?"><?= csrf_field() ?><input type="hidden" name="loan_id" value="<?= (int)$l['id'] ?>"><button class="btn btn--soft btn--sm" type="submit"><?= icon('check-circle', 14) ?> Kembalikan</button></form>
                 <?php else: ?>
                   <span class="badge badge--neutral badge--plain">Selesai</span>
