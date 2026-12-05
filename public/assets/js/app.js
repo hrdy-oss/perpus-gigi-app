@@ -78,6 +78,83 @@
     });
   });
 
+  /* Password strength: each satisfied rule drops a block into the stack. */
+  var strength = document.querySelector('[data-password-strength]');
+  var strengthInput = document.getElementById('password');
+  if (strength && strengthInput) {
+    var strengthBlocks = Array.prototype.slice.call(strength.querySelectorAll('.password-block'));
+    var strengthLabel = strength.querySelector('[data-strength-label]');
+    var strengthGraphic = strength.querySelector('[data-strength-blocks]');
+    var passwordRules = Array.prototype.slice.call(strength.querySelectorAll('[data-password-rule]'));
+    var previousChecks = [];
+
+    function updatePasswordStrength() {
+      var value = strengthInput.value;
+      var checks = [
+        Array.from(value).length >= 8,
+        /[a-z]/.test(value),
+        /[A-Z]/.test(value),
+        /[0-9]/.test(value),
+        /[^a-zA-Z0-9]/.test(value)
+      ];
+      var types = checks.slice(1).filter(Boolean).length;
+      var strong = checks[0] && types >= 3;
+      var score = checks.filter(Boolean).length;
+      var state = value.length === 0 ? 'empty' : (strong ? 'strong' : (score >= 3 ? 'medium' : 'weak'));
+      var labels = { empty: 'Belum diisi', weak: 'Lemah', medium: 'Hampir kuat', strong: 'Kuat' };
+
+      strength.classList.remove('is-empty', 'is-weak', 'is-medium', 'is-strong');
+      strength.classList.add('is-' + state);
+      strengthLabel.textContent = labels[state];
+      strengthGraphic.setAttribute('aria-label', 'Kekuatan password: ' + labels[state]);
+      strengthBlocks.forEach(function (block, index) {
+        var filled = checks[index];
+        if (filled && !previousChecks[index]) {
+          block.classList.remove('is-dropping');
+          void block.offsetWidth;
+          block.classList.add('is-dropping');
+        } else if (!filled) {
+          block.classList.remove('is-dropping');
+        }
+        block.classList.toggle('is-filled', filled);
+      });
+      passwordRules.forEach(function (rule) {
+        var index = { length: 0, lower: 1, upper: 2, number: 3, symbol: 4 }[rule.getAttribute('data-password-rule')];
+        rule.classList.toggle('is-met', checks[index]);
+      });
+      previousChecks = checks;
+    }
+
+    strengthInput.addEventListener('input', updatePasswordStrength);
+    updatePasswordStrength();
+  }
+
+  /* Fade auth pages in and out during local navigation and form submits. */
+  var authBody = document.body.classList.contains('auth-body');
+  var reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (authBody && !reduceMotion) {
+    document.addEventListener('click', function (event) {
+      var link = event.target.closest('a[href]');
+      if (!link || event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      if (link.target || link.hasAttribute('download')) return;
+      var destination = new URL(link.href, window.location.href);
+      if (destination.origin !== window.location.origin || destination.href === window.location.href) return;
+      event.preventDefault();
+      document.body.classList.add('auth-is-leaving');
+      window.setTimeout(function () { window.location.assign(destination.href); }, 160);
+    });
+
+    document.querySelectorAll('form.auth-form').forEach(function (form) {
+      form.addEventListener('submit', function (event) {
+        if (form.dataset.authNavigating === '1') return;
+        event.preventDefault();
+        form.dataset.authNavigating = '1';
+        document.body.classList.add('auth-is-leaving');
+        window.setTimeout(function () { HTMLFormElement.prototype.submit.call(form); }, 160);
+      });
+    });
+  }
+
   /* Dismiss flash */
   document.querySelectorAll('[data-dismiss-flash]').forEach(function (button) {
     button.addEventListener('click', function () {

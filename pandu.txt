@@ -1,196 +1,373 @@
-PANDUAN DEPLOY PUSTAKA EMAS DI UBUNTU + APACHE
-================================================
+# Panduan Setup dan Deployment Pustaka Emas
 
-Panduan ini dimulai setelah repository GitHub selesai di-clone. Contoh memakai
-Ubuntu Server, Apache, PHP dengan modul Apache, dan MySQL lokal. Sesuaikan nama
-domain, path repository, serta password sesuai server Anda.
+Panduan ini mengikuti urutan: siapkan Apache dan PHP di Ubuntu terlebih
+dahulu, lalu deploy aplikasi, konfigurasikan `.env`, dan hubungkan situs ke
+Apache. Contoh database memakai MySQL lokal pada satu server.
 
-1. Pasang Apache, PHP, dan MySQL
---------------------------------
+## Bagian 1: Siapkan Apache dan PHP
 
-Jalankan:
+### Step 1. Perbarui paket dan install software
 
-  sudo apt update
-  sudo apt install apache2 libapache2-mod-php php php-mysql php-curl php-mbstring php-xml mysql-server git
+```bash
+sudo apt update
+sudo apt install -y apache2 libapache2-mod-php php php-mysql php-curl php-mbstring php-xml mysql-server git
+```
 
-Modul PHP Apache digunakan agar aturan .htaccess pada folder uploads bekerja.
-Lihat dokumentasi resmi Ubuntu tentang Apache dan PHP:
-https://ubuntu.com/server/docs/how-to/web-services/install-apache2/
-https://ubuntu.com/server/docs/how-to/web-services/install-php/
+Apache melayani halaman web, `libapache2-mod-php` menjalankan PHP di Apache,
+dan ekstensi PHP menghubungkan aplikasi ke MySQL serta menangani unggahan.
 
-2. Salin project ke direktori web
----------------------------------
+**Checkpoint:**
 
-Ganti /path/ke/perpustakaan-online dengan lokasi hasil clone Anda:
+```bash
+php -v
+systemctl status apache2 --no-pager
+```
 
-  sudo mkdir -p /var/www/perpustakaan-online
-  sudo cp -a /path/ke/perpustakaan-online/. /var/www/perpustakaan-online/
-  sudo chown -R root:www-data /var/www/perpustakaan-online
-  sudo find /var/www/perpustakaan-online -type d -exec chmod 755 {} \;
-  sudo find /var/www/perpustakaan-online -type f -exec chmod 644 {} \;
-  sudo install -d -o www-data -g www-data -m 750 /var/www/perpustakaan-online/storage/books
-  sudo chown -R www-data:www-data /var/www/perpustakaan-online/public/uploads
-  sudo chmod 750 /var/www/perpustakaan-online/public/uploads
+Versi PHP tampil di terminal dan status Apache menunjukkan `active (running)`.
+Tekan `q` jika tampilan status tidak langsung kembali ke prompt.
 
-DocumentRoot Apache nanti diarahkan ke folder public. Folder storage/books
-berada di luar DocumentRoot agar PDF tidak dapat diakses sebagai file publik.
+### Step 2. Aktifkan modul Apache dan izinkan `.htaccess`
 
-3. Buat database dan akun MySQL aplikasi
-----------------------------------------
+```bash
+sudo a2enmod rewrite headers
+sudo nano /etc/apache2/apache2.conf
+```
 
-Buka konsol MySQL:
+Di nano:
 
-  sudo mysql
+1. Tekan `Ctrl+W`, cari `<Directory /var/www/>`, lalu tekan **Enter**.
+2. Pada blok tersebut, ubah `AllowOverride None` menjadi `AllowOverride All`.
+   Jangan ubah blok `<Directory>` yang lain.
+3. Simpan dengan `Ctrl+O`, tekan **Enter**, lalu keluar dengan `Ctrl+X`.
 
-Masukkan SQL berikut. Ganti password dengan password database yang kuat:
+Aplikasi memakai `.htaccess` di folder unggahan untuk mencegah file PHP yang
+terunggah dijalankan oleh Apache.
 
-  CREATE DATABASE perpustakaan CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
-  CREATE USER 'perpus_app'@'localhost' IDENTIFIED BY 'GANTI_PASSWORD_DATABASE';
-  GRANT ALL PRIVILEGES ON perpustakaan.* TO 'perpus_app'@'localhost';
-  FLUSH PRIVILEGES;
-  EXIT;
+**Checkpoint:**
 
-Impor skema database dari folder project:
+```bash
+grep -A3 '<Directory /var/www/>' /etc/apache2/apache2.conf
+```
 
-  mysql -u perpus_app -p perpustakaan < /var/www/perpustakaan-online/database/schema.mysql.sql
+Pastikan hasilnya memuat `AllowOverride All`.
 
-Masukkan password database saat diminta. Skema awal membuat akun demo:
-  Admin:   admin@perpus.test / Admin123!
-  Anggota: member@perpus.test / Member123!
+### Step 3. Blokir akses ke file tersembunyi
 
-Ganti password akun demo sebelum situs dibuka untuk umum. Password disimpan
-sebagai hash di tabel users; jangan menyimpan password biasa di kolom password.
-Untuk mengganti password, buat hash baru di terminal (ganti teks contoh dengan
-password baru Anda):
+Buat konfigurasi keamanan Apache:
 
-  php -r 'echo password_hash("PASSWORD_ADMIN_BARU", PASSWORD_DEFAULT), PHP_EOL;'
+```bash
+sudo nano /etc/apache2/conf-available/perpustakaan-security.conf
+```
 
-Salin hash yang dicetak. Buka MySQL dengan `sudo mysql perpustakaan`, kemudian
-perbarui akun admin dengan hash tersebut:
+Isi file dengan:
 
-  UPDATE users SET password = 'TEMPEL_HASH_DI_SINI' WHERE email = 'admin@perpus.test';
+```apache
+<LocationMatch "/\\.">
+    Require all denied
+</LocationMatch>
 
-Ulangi cara yang sama untuk akun anggota jika akan dipakai. Akhiri konsol MySQL
-dengan `EXIT;`.
+ServerTokens Prod
+ServerSignature Off
+```
 
-4. Atur konfigurasi aplikasi
-----------------------------
+Simpan dan keluar dari nano, lalu aktifkan konfigurasi:
 
-Buat file konfigurasi yang tidak dapat diakses dari web:
+```bash
+sudo a2enconf perpustakaan-security
+```
 
-  sudo nano /etc/perpustakaan.env
+Aturan ini menolak URL yang memuat `/.`, misalnya permintaan ke `.env` atau
+`.git`, dan menyembunyikan detail versi Apache pada halaman error.
 
-Isi seperti ini dan sesuaikan nilai database:
+### Step 4. Atur batas ukuran unggahan PHP
 
-  APP_TZ=Asia/Jakarta
-  DEBUG_MODE=false
-  DB_HOST=localhost
-  DB_PORT=3306
-  DB_NAME=perpustakaan
-  DB_USER=perpus_app
-  DB_PASS=GANTI_PASSWORD_DATABASE
-  SESSION_DRIVER=db
+Cari versi PHP:
 
-Jika belum memakai S3, biarkan konfigurasi AWS tidak diisi. Sampul akan
-disimpan di public/uploads dan PDF privat di storage/books. Penyimpanan lokal
-sesuai untuk satu server. Untuk beberapa server, siapkan S3 privat dan isi
-AWS_S3_BUCKET, AWS_REGION, AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, serta
-AWS_SESSION_TOKEN jika memakai kredensial sementara.
+```bash
+php -r 'echo PHP_MAJOR_VERSION.".".PHP_MINOR_VERSION, PHP_EOL;'
+```
 
-Batasi izin file konfigurasi:
+Gunakan angka yang tampil. Contoh berikut memakai PHP 8.3; ganti `8.3` jika
+versi server berbeda:
 
-  sudo chown root:www-data /etc/perpustakaan.env
-  sudo chmod 640 /etc/perpustakaan.env
+```bash
+sudo nano /etc/php/8.3/apache2/php.ini
+```
 
-Atur batas unggah PDF (maksimal aplikasi 50 MB):
+Di nano, tekan `Ctrl+W` dan cari satu per satu pengaturan berikut. Ubah nilainya
+menjadi:
 
-  php -r 'echo PHP_MAJOR_VERSION.".".PHP_MINOR_VERSION, PHP_EOL;'
+```ini
+upload_max_filesize = 52M
+post_max_size = 54M
+memory_limit = 256M
+```
 
-Perintah di atas menampilkan versi PHP, misalnya 8.3. Ganti 8.3 pada path
-berikut dengan versi yang tampil, lalu edit php.ini Apache:
+Aplikasi membatasi PDF hingga 50 MB; nilai PHP dibuat sedikit lebih besar agar
+permintaan unggah beserta datanya bisa diproses.
 
-  sudo nano /etc/php/8.3/apache2/php.ini
+### Step 5. Periksa dan restart Apache
 
-Pastikan nilainya sekurangnya:
+```bash
+sudo apache2ctl configtest
+```
 
-  upload_max_filesize = 52M
-  post_max_size = 54M
-  memory_limit = 256M
+**Checkpoint:** harus muncul `Syntax OK`. Jika ada error, periksa nama file dan
+nomor baris yang disebutkan sebelum lanjut.
 
-5. Buat VirtualHost Apache
---------------------------
+```bash
+sudo systemctl restart apache2
+sudo apache2ctl -M | grep -E 'rewrite|headers|php'
+curl -s -o /dev/null -w '%{http_code}\n' http://localhost/
+```
 
-Buat konfigurasi situs:
+Perintah modul menampilkan `rewrite_module`, `headers_module`, dan `php_module`.
+Tes `curl` menampilkan `200` dari halaman bawaan Apache. Halaman itu akan diganti
+setelah aplikasi di-deploy.
 
-  sudo nano /etc/apache2/sites-available/perpustakaan.conf
+## Bagian 2: Deploy aplikasi dan konfigurasinya
 
-Isi berikut. Ganti pustaka.example.com dengan domain Anda. Jika belum punya
-domain, Anda dapat memakai alamat IP server dan menghapus baris ServerName.
+### Step 1. Clone repository ke folder web
 
-  <VirtualHost *:80>
-      ServerName pustaka.example.com
-      DocumentRoot /var/www/perpustakaan-online/public
+```bash
+sudo git clone --depth 1 https://github.com/hrdy-oss/perpus-gigi-app.git /var/www/perpustakaan-online
+```
 
-      <Directory /var/www/perpustakaan-online/public>
-          Options FollowSymLinks
-          AllowOverride All
-          Require all granted
-      </Directory>
+`--depth 1` hanya mengambil versi terbaru repository. Jika repository Anda
+berbeda, ganti alamat GitHub pada perintah tersebut.
 
-      ErrorLog ${APACHE_LOG_DIR}/perpustakaan-error.log
-      CustomLog ${APACHE_LOG_DIR}/perpustakaan-access.log combined
-  </VirtualHost>
+**Checkpoint:**
 
-Aktifkan situs dan muat ulang Apache:
+```bash
+ls -la /var/www/perpustakaan-online
+```
 
-  sudo a2ensite perpustakaan.conf
-  sudo a2dissite 000-default.conf
-  sudo apache2ctl configtest
-  sudo systemctl reload apache2
+Pastikan terlihat file `.env.sample`, folder `public`, `src`, dan `database`.
 
-Pastikan configtest menampilkan "Syntax OK". Jika gagal, periksa file
-/var/log/apache2/perpustakaan-error.log.
+### Step 2. Buat database aplikasi
 
-6. Buka akses jaringan dan HTTPS
---------------------------------
+Buka MySQL sebagai administrator:
 
-Jika UFW digunakan, izinkan SSH terlebih dahulu agar koneksi jarak jauh tetap
-terbuka, lalu izinkan web:
+```bash
+sudo mysql
+```
 
-  sudo ufw allow OpenSSH
-  sudo ufw allow 'Apache Full'
-  sudo ufw enable
+Jalankan SQL berikut. Ganti `GANTI_PASSWORD_DATABASE` dengan password kuat
+lalu gunakan password yang sama pada `.env` di langkah 3:
 
-Untuk HTTPS, arahkan domain ke IP server terlebih dahulu, lalu jalankan:
+```sql
+CREATE DATABASE perpustakaan CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+CREATE USER 'perpus_app'@'localhost' IDENTIFIED BY 'GANTI_PASSWORD_DATABASE';
+GRANT ALL PRIVILEGES ON perpustakaan.* TO 'perpus_app'@'localhost';
+EXIT;
+```
 
-  sudo apt install certbot python3-certbot-apache
-  sudo certbot --apache -d pustaka.example.com
+### Step 3. Salin `.env.sample`, lalu isi konfigurasi aplikasi
 
-Ikuti pertanyaan Certbot dan pilih pengalihan HTTP ke HTTPS.
+Salin file contoh menjadi file konfigurasi yang dipakai aplikasi:
 
-7. Buka dan cek aplikasi
-------------------------
+```bash
+cd /var/www/perpustakaan-online
+sudo cp .env.sample .env
+sudo nano .env
+```
 
-Buka http://pustaka.example.com atau alamat IP server. Masuk sebagai admin,
-unggah sampul dan PDF melalui menu Kelola Buku, lalu buat akun anggota dan
-pinjam buku tersebut. PDF tampil di halaman buku untuk admin dan anggota yang
-masih meminjam buku.
+Di nano, ubah nilai database agar memakai MySQL lokal yang baru dibuat:
 
-Jika ada halaman error, cek log Apache:
+```env
+DB_HOST=localhost
+DB_PORT=3306
+DB_NAME=perpustakaan
+DB_USER=perpus_app
+DB_PASS=GANTI_PASSWORD_DATABASE
+```
 
-  sudo tail -n 100 /var/log/apache2/perpustakaan-error.log
+Ganti `DB_PASS` dengan password yang sama seperti di Step 2. Pertahankan
+`DEBUG_MODE=false`, `APP_TZ=Asia/Jakarta`, dan `SESSION_DRIVER=db`.
 
-Jika unggah PDF gagal karena ukuran, pastikan upload_max_filesize dan
-post_max_size sudah diatur di php.ini Apache lalu jalankan:
+Untuk satu server lokal tanpa S3, kosongkan nilai berikut pada `.env`:
 
-  sudo systemctl restart apache2
+```env
+AWS_S3_BUCKET=
+AWS_ACCESS_KEY_ID=
+AWS_SECRET_ACCESS_KEY=
+AWS_SESSION_TOKEN=
+S3_ENDPOINT=
+```
 
-Catatan keamanan
-----------------
-- Jangan aktifkan DEBUG_MODE di server publik.
-- Jangan commit .env atau /etc/perpustakaan.env ke GitHub.
-- Pastikan DocumentRoot menunjuk ke folder public, bukan root repository.
-- PDF privat tidak boleh diletakkan di dalam public/uploads.
-- Browser dapat menyimpan konten yang sudah ditampilkan; menyembunyikan tombol
-  unduh tidak dapat sepenuhnya mencegah tangkapan layar atau salinan halaman.
-- Backup database dan storage secara rutin.
+Dengan begitu, sampul disimpan di `public/uploads` dan PDF privat di
+`storage/books`. Jangan menaruh PDF privat di dalam folder `public`.
+
+Simpan dengan `Ctrl+O`, tekan **Enter**, lalu keluar dengan `Ctrl+X`.
+
+### Step 4. Atur owner dan izin file aplikasi
+
+Jadikan kode aplikasi milik `root` dengan grup `www-data`. Apache dapat membaca
+file melalui grup tersebut, tetapi proses web tidak dapat mengubah kode.
+Folder unggahan dan penyimpanan PDF dimiliki `www-data` agar aplikasi bisa
+menulis file ke sana.
+
+```bash
+sudo chown -R root:www-data /var/www/perpustakaan-online
+sudo find /var/www/perpustakaan-online -type d -exec chmod 755 {} \;
+sudo find /var/www/perpustakaan-online -type f -exec chmod 644 {} \;
+sudo chown root:www-data /var/www/perpustakaan-online/.env
+sudo chmod 640 /var/www/perpustakaan-online/.env
+sudo chown -R www-data:www-data /var/www/perpustakaan-online/public/uploads
+sudo chmod 750 /var/www/perpustakaan-online/public/uploads
+sudo install -d -o www-data -g www-data -m 750 /var/www/perpustakaan-online/storage/books
+```
+
+**Checkpoint:**
+
+```bash
+ls -l /var/www/perpustakaan-online/.env
+ls -ld /var/www/perpustakaan-online/public/uploads /var/www/perpustakaan-online/storage/books
+```
+
+File `.env` harus menunjukkan izin `-rw-r-----` dan owner/group `root www-data`.
+Folder uploads dan storage harus menunjukkan owner/group `www-data www-data`.
+
+### Step 5. Impor tabel dan data contoh
+
+```bash
+mysql -u perpus_app -p perpustakaan < /var/www/perpustakaan-online/database/schema.mysql.sql
+```
+
+Masukkan password database saat diminta. Tidak ada output biasanya berarti
+impor berhasil. Skema membuat akun demo:
+
+| Peran | Email | Password awal |
+| --- | --- | --- |
+| Admin | `admin@perpus.test` | `Admin123!` |
+| Anggota | `member@perpus.test` | `Member123!` |
+
+**Checkpoint:**
+
+```bash
+mysql -u perpus_app -p perpustakaan -e 'SHOW TABLES;'
+```
+
+Daftar tabel memuat `users`, `books`, `loans`, dan `sessions`.
+
+Ganti password demo sebelum aplikasi digunakan publik. Buat hash baru:
+
+```bash
+php -r 'echo password_hash("PASSWORD_ADMIN_BARU", PASSWORD_DEFAULT), PHP_EOL;'
+```
+
+Salin hash yang dicetak, lalu masukkan ke database:
+
+```bash
+sudo mysql perpustakaan
+```
+
+```sql
+UPDATE users SET password = 'TEMPEL_HASH_DI_SINI' WHERE email = 'admin@perpus.test';
+EXIT;
+```
+
+Ulangi untuk anggota jika akun demo anggota akan digunakan. Simpan hash, bukan
+password biasa, ke dalam database.
+
+### Step 6. Arahkan VirtualHost ke aplikasi
+
+Buat konfigurasi situs Apache:
+
+```bash
+sudo nano /etc/apache2/sites-available/perpustakaan.conf
+```
+
+Isi konfigurasi berikut. Ganti `pustaka.example.com` dengan domain Anda. Jika
+menguji menggunakan IP saja, hapus baris `ServerName`.
+
+```apache
+<VirtualHost *:80>
+    ServerName pustaka.example.com
+    DocumentRoot /var/www/perpustakaan-online/public
+
+    <Directory /var/www/perpustakaan-online/public>
+        Options FollowSymLinks
+        AllowOverride All
+        Require all granted
+    </Directory>
+
+    ErrorLog ${APACHE_LOG_DIR}/perpustakaan-error.log
+    CustomLog ${APACHE_LOG_DIR}/perpustakaan-access.log combined
+</VirtualHost>
+```
+
+`DocumentRoot` diarahkan ke `public`, sehingga file konfigurasi dan kode PHP di
+luar folder itu tidak disajikan sebagai halaman web.
+
+Aktifkan situs, lalu matikan halaman bawaan Apache:
+
+```bash
+sudo a2ensite perpustakaan.conf
+sudo a2dissite 000-default.conf
+sudo apache2ctl configtest
+```
+
+Harus muncul `Syntax OK`. Terapkan konfigurasi:
+
+```bash
+sudo systemctl reload apache2
+```
+
+### Step 7. Buka akses web dan HTTPS
+
+Jika firewall UFW digunakan, izinkan SSH sebelum mengaktifkannya, lalu izinkan
+web:
+
+```bash
+sudo ufw allow OpenSSH
+sudo ufw allow 'Apache Full'
+sudo ufw enable
+sudo ufw status
+```
+
+Jika diminta konfirmasi, jawab `y`. Pastikan aturan `OpenSSH` dan `Apache Full`
+terlihat pada status.
+
+HTTPS memerlukan domain yang sudah mengarah ke IP server. Pasang Certbot dan
+jalankan:
+
+```bash
+sudo apt install -y certbot python3-certbot-apache
+sudo certbot --apache -d pustaka.example.com
+```
+
+Ikuti pertanyaan Certbot dan pilih pengalihan HTTP ke HTTPS jika ditawarkan.
+Lewati langkah ini jika masih menguji dengan alamat IP.
+
+### Step 8. Cek aplikasi
+
+Buka `http://pustaka.example.com` atau alamat IP server. Masuk dengan akun
+admin, lalu coba tambah buku dan unggah sampul serta PDF.
+
+```bash
+curl -i http://localhost/healthz.php
+```
+
+Respons yang memuat `"status":"ok"` dan `"db":"up"` berarti aplikasi dapat
+mengakses database.
+
+Jika halaman error, lihat log Apache:
+
+```bash
+sudo tail -n 50 /var/log/apache2/perpustakaan-error.log
+```
+
+- **Error koneksi database:** periksa nilai `DB_HOST`, `DB_NAME`, `DB_USER`, dan
+  `DB_PASS` di `/var/www/perpustakaan-online/.env`.
+- **Unggah PDF gagal:** pastikan batas PHP sudah diubah, lalu jalankan
+  `sudo systemctl restart apache2`.
+- **Error 500:** cari pesan penyebabnya di log Apache.
+
+## Catatan keamanan
+
+- Pertahankan `DEBUG_MODE=false` pada server publik.
+- Jangan commit `.env` ke GitHub; file tersebut berisi password database.
+- Pastikan `DocumentRoot` tetap menunjuk ke folder `public`.
+- Simpan PDF privat di `storage/books`, bukan di `public/uploads`.
+- Buat backup database dan folder `storage/books` secara rutin.
