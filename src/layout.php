@@ -146,6 +146,7 @@ function page_header(string $title, array $opts = []): void
     $u = current_user();
     $f = flash();
     $layout = $opts['layout'] ?? 'app';
+    $intro = $layout === 'app' && !empty($opts['intro']);
     $bodyClass = $opts['bodyClass'] ?? ($layout === 'auth' ? 'auth-body' : 'app-body');
 
     echo '<!doctype html><html lang="id"><head><meta charset="utf-8">';
@@ -165,6 +166,21 @@ function page_header(string $title, array $opts = []): void
         return;
     }
 
+    if ($intro) {
+        echo '<div class="intro-overlay" data-intro-overlay aria-hidden="true" hidden';
+        echo ' data-initial-delay="150" data-stagger="140" data-line-duration="650"';
+        echo ' data-underline-at="1400" data-underline-duration="700" data-exit-delay="1000" data-exit-duration="500">';
+        echo '<div class="intro-glow" aria-hidden="true"></div>';
+        echo '<div class="intro-content">';
+        echo '<span class="intro-mark intro-line">' . icon('book-open', 24) . '</span>';
+        echo '<span class="intro-eyebrow intro-line">Pustaka Emas · Perpustakaan Digital</span>';
+        echo '<span class="intro-title intro-line">Temukan cerita</span>';
+        echo '<span class="intro-title intro-line">di setiap halaman.</span>';
+        echo '<span class="intro-subline intro-line">Jelajahi koleksi pilihan untuk dibaca dan dipinjam.</span>';
+        echo '<span class="intro-underline" aria-hidden="true"></span>';
+        echo '</div></div>';
+    }
+
     $route = page_route();
     $active = current_nav();
     $isAdmin = $u && $u['role'] === 'admin';
@@ -176,11 +192,11 @@ function page_header(string $title, array $opts = []): void
     ];
     if ($u) $mainNav[] = ['key' => 'loans', 'href' => '/my-loans.php', 'icon' => 'repeat', 'label' => 'Pinjaman Saya'];
 
-    echo '<a class="skip-link" href="#main-content">Lewati ke konten</a>';
+    echo '<a class="skip-link" href="#main-content" data-intro-nav>Lewati ke konten</a>';
     echo '<div class="app-shell">';
 
     /* ------------------------------ SIDEBAR ------------------------------ */
-    echo '<aside class="sidebar" id="sidebar" data-sidebar>';
+    echo '<aside class="sidebar" id="sidebar" data-sidebar data-intro-nav>';
     echo '<div class="sidebar-head">';
     echo '<a class="brand" href="/" aria-label="Pustaka Emas, beranda">';
     echo '<span class="brand-mark">' . icon('book-open', 22) . '</span>';
@@ -240,7 +256,7 @@ function page_header(string $title, array $opts = []): void
     echo '<div class="sidebar-overlay" data-sidebar-overlay aria-hidden="true"></div>';
 
     echo '<div class="app-main">';
-    echo '<header class="topbar">';
+    echo '<header class="topbar" data-intro-nav>';
     echo '<button type="button" class="icon-btn topbar-menu" data-sidebar-open aria-label="Buka menu">' . icon('menu', 20) . '</button>';
     echo '<div class="topbar-search"><form action="/" method="get" role="search" class="search-field">';
     echo icon('search', 18);
@@ -322,7 +338,7 @@ function page_footer(array $opts = []): void
         return;
     }
 
-    echo '<footer class="app-footer"><span>© ' . date('Y') . ' Pustaka Emas · Perpustakaan Online</span>';
+    echo '<footer class="app-footer" data-scroll-reveal><span>© ' . date('Y') . ' Pustaka Emas · Perpustakaan Online</span>';
     echo '<span>Dilayani oleh instance: <code>' . e(instance_id()) . '</code></span></footer>';
     echo '</main></div></div>';
 

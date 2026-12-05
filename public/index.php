@@ -69,22 +69,22 @@ $pageHref = static function (int $p) use ($q, $cat, $sort): string {
     return '?' . http_build_query($params) . '#katalog';
 };
 
-page_header($filtered ? 'Katalog Buku' : 'Beranda', ['active' => $filtered ? 'catalog-books' : 'catalog']);
+page_header($filtered ? 'Katalog Buku' : 'Beranda', ['active' => $filtered ? 'catalog-books' : 'catalog', 'intro' => !$filtered]);
 ?>
 
 <?php if (!$filtered): ?>
 <section class="hero" aria-labelledby="hero-title">
   <div class="hero-copy">
-    <span class="hero-eyebrow"><?= icon('sparkles', 14) ?> Perpustakaan digital</span>
-    <h1 id="hero-title">Temukan cerita berikutnya dari rak kami.</h1>
-    <p>Jelajahi <?= (int)$bookStats['total'] ?> judul buku dan <?= (int)$bookStats['copies'] ?> eksemplar. Cari, pinjam, lalu kembali tepat waktu — semuanya dalam satu tempat.</p>
-    <form class="hero-search" method="get" action="/" role="search">
+    <span class="hero-eyebrow" data-intro-hero-item style="--intro-index:0"><?= icon('sparkles', 14) ?> Perpustakaan digital</span>
+    <h1 id="hero-title" data-intro-hero-item style="--intro-index:1">Temukan cerita berikutnya dari rak kami.</h1>
+    <p data-intro-hero-item style="--intro-index:2">Jelajahi <?= (int)$bookStats['total'] ?> judul buku dan <?= (int)$bookStats['copies'] ?> eksemplar. Cari, pinjam, lalu kembali tepat waktu — semuanya dalam satu tempat.</p>
+    <form class="hero-search" method="get" action="/" role="search" data-intro-hero-item style="--intro-index:3">
       <span class="search-icon"><?= icon('search', 18) ?></span>
       <input type="search" name="q" value="<?= e($q) ?>" placeholder="Cari judul, penulis, atau kata kunci..." aria-label="Cari buku">
       <button class="btn btn--light btn--sm" type="submit">Cari buku</button>
     </form>
     <?php if ($categoryRows): ?>
-    <div class="hero-chips">
+    <div class="hero-chips" data-intro-hero-item style="--intro-index:4">
       <span>Populer:</span>
       <?php foreach (array_slice($categoryRows, 0, 4) as $c): ?>
         <a class="hero-chip" href="/?cat=<?= e(urlencode($c['category'])) ?>#katalog"><?= e($c['category']) ?></a>
@@ -92,7 +92,7 @@ page_header($filtered ? 'Katalog Buku' : 'Beranda', ['active' => $filtered ? 'ca
     </div>
     <?php endif; ?>
   </div>
-  <div class="hero-art" aria-hidden="true">
+  <div class="hero-art" aria-hidden="true" data-intro-hero-item style="--intro-index:5">
     <span class="hero-art-glow"></span>
     <?php foreach ($heroBooks as $i => $hb): ?>
       <span class="hero-book hero-book--<?= $i + 1 ?>"><img src="/cover.php?id=<?= (int)$hb['id'] ?>" alt=""></span>
@@ -110,8 +110,8 @@ page_header($filtered ? 'Katalog Buku' : 'Beranda', ['active' => $filtered ? 'ca
       ['grid', 'blue', (string)count($categoryRows), 'Kategori', 'Ragam koleksi bacaan'],
       ['repeat', 'orange', (string)($u ? $myStats['active'] : $globalActive), $u ? 'Pinjaman Saya' : 'Sedang Dipinjam', $u ? ($myStats['overdue'] > 0 ? $myStats['overdue'] . ' terlambat' : 'Tidak ada keterlambatan') : 'Koleksi sedang berputar'],
   ];
-  foreach ($statCards as [$ic, $tone, $value, $label, $hint]): ?>
-    <div class="stat-card">
+  foreach ($statCards as $i => [$ic, $tone, $value, $label, $hint]): ?>
+  <div class="stat-card" data-scroll-reveal style="--reveal-delay: <?= (int)($i * 65) ?>ms">
       <span class="stat-icon <?= $tone ? 'stat-icon--' . $tone : '' ?>"><?= icon($ic, 21) ?></span>
       <div>
         <div class="stat-value"><?= e($value) ?></div>
@@ -126,7 +126,7 @@ page_header($filtered ? 'Katalog Buku' : 'Beranda', ['active' => $filtered ? 'ca
   <div class="home-main">
     <?php if ($popular): ?>
     <section aria-labelledby="popular-title">
-      <div class="section-head">
+      <div class="section-head" data-scroll-reveal>
         <div>
           <h2 id="popular-title">Buku Populer</h2>
           <p>Paling sering dipinjam oleh anggota.</p>
@@ -134,8 +134,8 @@ page_header($filtered ? 'Katalog Buku' : 'Beranda', ['active' => $filtered ? 'ca
         <a class="section-link" href="/?sort=stock#katalog">Jelajahi katalog <?= icon('arrow-right', 14) ?></a>
       </div>
       <div class="popular-list">
-        <?php foreach ($popular as $p): ?>
-          <a class="popular-card" href="/book.php?id=<?= (int)$p['id'] ?>">
+        <?php foreach ($popular as $i => $p): ?>
+          <a class="popular-card" data-scroll-reveal style="--reveal-delay: <?= (int)($i * 70) ?>ms" href="/book.php?id=<?= (int)$p['id'] ?>">
             <img class="popular-cover" src="/cover.php?id=<?= (int)$p['id'] ?>" alt="Sampul <?= e($p['title']) ?>" loading="lazy">
             <div class="popular-body">
               <span class="book-cat"><?= e($p['category']) ?></span>
@@ -150,7 +150,7 @@ page_header($filtered ? 'Katalog Buku' : 'Beranda', ['active' => $filtered ? 'ca
     <?php endif; ?>
 
     <section class="catalog-section" id="katalog" aria-labelledby="catalog-title">
-      <div class="catalog-head">
+      <div class="catalog-head" data-scroll-reveal>
         <div>
           <h2 id="catalog-title">Katalog Buku</h2>
           <p>Menampilkan <?= count($books) ?> dari <?= $total ?> buku<?= $q !== '' ? ' untuk “' . e($q) . '”' : '' ?>.</p>
@@ -158,7 +158,7 @@ page_header($filtered ? 'Katalog Buku' : 'Beranda', ['active' => $filtered ? 'ca
         <span class="result-count"><?= $total ?> buku</span>
       </div>
 
-      <form class="filter-bar" method="get" action="/#katalog" role="search">
+      <form class="filter-bar" data-scroll-reveal method="get" action="/#katalog" role="search">
         <div class="filter-search">
           <?= icon('search', 17) ?>
           <input type="search" name="q" value="<?= e($q) ?>" placeholder="Cari judul atau penulis..." aria-label="Cari judul atau penulis">
@@ -178,7 +178,7 @@ page_header($filtered ? 'Katalog Buku' : 'Beranda', ['active' => $filtered ? 'ca
       </form>
 
       <?php if (!$books): ?>
-        <div class="empty-state">
+        <div class="empty-state" data-scroll-reveal>
           <span class="empty-icon"><?= icon('inbox', 26) ?></span>
           <h3>Buku tidak ditemukan</h3>
           <p>Coba kata kunci lain atau reset filter untuk melihat seluruh koleksi.</p>
@@ -186,8 +186,8 @@ page_header($filtered ? 'Katalog Buku' : 'Beranda', ['active' => $filtered ? 'ca
         </div>
       <?php else: ?>
         <div class="book-grid">
-          <?php foreach ($books as $b): $stock = (int)$b['stock']; ?>
-            <a class="book-card" href="/book.php?id=<?= (int)$b['id'] ?>">
+          <?php foreach ($books as $i => $b): $stock = (int)$b['stock']; ?>
+            <a class="book-card" data-scroll-reveal style="--reveal-delay: <?= (int)(($i % 4) * 55) ?>ms" href="/book.php?id=<?= (int)$b['id'] ?>">
               <span class="book-cover">
                 <img src="/cover.php?id=<?= (int)$b['id'] ?>" alt="Sampul <?= e($b['title']) ?>" loading="lazy">
                 <span class="book-badge <?= $stock <= 0 ? 'book-badge--out' : ($stock <= 1 ? 'book-badge--low' : '') ?>"><?= $stock > 0 ? ($stock <= 1 ? 'Stok terbatas' : 'Tersedia') : 'Habis' ?></span>
@@ -203,7 +203,7 @@ page_header($filtered ? 'Katalog Buku' : 'Beranda', ['active' => $filtered ? 'ca
         </div>
 
         <?php if ($pages > 1): ?>
-          <nav class="pagination" aria-label="Navigasi halaman katalog">
+          <nav class="pagination" data-scroll-reveal aria-label="Navigasi halaman katalog">
             <a class="page-link <?= $page <= 1 ? 'is-disabled' : '' ?>" href="<?= e($pageHref(max(1, $page - 1))) ?>" aria-label="Halaman sebelumnya"><?= icon('chevron-left', 15) ?></a>
             <?php
             $start = max(1, $page - 2);
@@ -228,7 +228,7 @@ page_header($filtered ? 'Katalog Buku' : 'Beranda', ['active' => $filtered ? 'ca
   </div>
 
   <aside class="home-rail" aria-label="Informasi perpustakaan">
-    <section class="rail-card">
+    <section class="rail-card" data-scroll-reveal>
       <div class="rail-head"><h3>Kategori</h3><span class="rail-icon"><?= icon('grid', 16) ?></span></div>
       <div class="category-list">
         <?php foreach (array_slice($categoryRows, 0, 5) as $c): ?>
@@ -239,7 +239,7 @@ page_header($filtered ? 'Katalog Buku' : 'Beranda', ['active' => $filtered ? 'ca
     </section>
 
     <?php if ($authors): ?>
-    <section class="rail-card">
+    <section class="rail-card" data-scroll-reveal>
       <div class="rail-head"><h3>Penulis Populer</h3><span class="rail-icon"><?= icon('user', 16) ?></span></div>
       <div class="author-list">
         <?php foreach ($authors as $a): ?>
@@ -253,7 +253,7 @@ page_header($filtered ? 'Katalog Buku' : 'Beranda', ['active' => $filtered ? 'ca
     </section>
     <?php endif; ?>
 
-    <section class="rail-card">
+    <section class="rail-card" data-scroll-reveal>
       <div class="rail-head"><h3>Pinjaman Aktif</h3><span class="rail-icon"><?= icon('repeat', 16) ?></span></div>
       <?php if (!$u): ?>
         <div class="rail-empty">
@@ -280,7 +280,7 @@ page_header($filtered ? 'Katalog Buku' : 'Beranda', ['active' => $filtered ? 'ca
       <?php endif; ?>
     </section>
 
-    <section class="rail-note">
+    <section class="rail-note" data-scroll-reveal>
       <h3>Aturan Peminjaman</h3>
       <p>Jaga koleksi tetap berputar untuk semua anggota.</p>
       <div class="rule-list">

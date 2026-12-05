@@ -4,6 +4,131 @@
 
   var body = document.body;
   var overlay = document.querySelector('[data-sidebar-overlay]');
+  var introOverlay = document.querySelector('[data-intro-overlay]');
+  var scrollRevealStarted = false;
+
+  function initScrollReveal() {
+    if (scrollRevealStarted) return;
+    scrollRevealStarted = true;
+    body.classList.add('has-scroll-reveal');
+    var revealItems = document.querySelectorAll('[data-scroll-reveal]');
+    if (!revealItems.length) return;
+
+    if (!('IntersectionObserver' in window)) {
+      revealItems.forEach(function (item) { item.classList.add('is-visible'); });
+      return;
+    }
+
+    var observer = new IntersectionObserver(function (entries) {
+      entries.forEach(function (entry) {
+        entry.target.classList.toggle('is-visible', entry.isIntersecting);
+      });
+    }, { threshold: 0.2 });
+    revealItems.forEach(function (item) { observer.observe(item); });
+    document.addEventListener('focusin', function (event) {
+      var focusedReveal = event.target.closest('[data-scroll-reveal]');
+      if (focusedReveal) focusedReveal.classList.add('is-visible');
+    });
+  }
+
+  function startIntro() {
+    if (!introOverlay) {
+      initScrollReveal();
+      return;
+    }
+
+    var introSeen = false;
+    try { introSeen = window.sessionStorage.getItem('pustaka-intro-seen') === '1'; } catch (e) { /* storage may be unavailable */ }
+    if (introSeen) {
+      initScrollReveal();
+      return;
+    }
+    try { window.sessionStorage.setItem('pustaka-intro-seen', '1'); } catch (e) { /* storage may be unavailable */ }
+
+    var reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    var readTime = function (key, fallback) {
+      var value = Number.parseInt(introOverlay.getAttribute('data-' + key), 10);
+      return Number.isFinite(value) && value >= 0 ? value : fallback;
+    };
+    var initialDelay = readTime('initial-delay', 150);
+    var stagger = readTime('stagger', 140);
+    var lineDuration = readTime('line-duration', 650);
+    var underlineAt = reducedMotion ? 150 : readTime('underline-at', 1400);
+    var underlineDuration = reducedMotion ? 150 : readTime('underline-duration', 700);
+    var exitDelay = reducedMotion ? 300 : readTime('exit-delay', 1000);
+    var exitDuration = reducedMotion ? 150 : readTime('exit-duration', 500);
+    var originalOverflow = body.style.overflow;
+    var finished = false;
+    var leaving = false;
+    var timers = [];
+    var navItems = Array.prototype.map.call(document.querySelectorAll('[data-intro-nav]'), function (item) {
+      return {
+        item: item,
+        inert: item.hasAttribute('inert'),
+        ariaHidden: item.getAttribute('aria-hidden'),
+      };
+    });
+    var lines = introOverlay.querySelectorAll('.intro-line');
+    var underline = introOverlay.querySelector('.intro-underline');
+
+    function later(callback, delay) {
+      timers.push(window.setTimeout(callback, delay));
+    }
+
+    function restoreNavigation() {
+      navItems.forEach(function (state) {
+        if (state.inert) state.item.setAttribute('inert', '');
+        else state.item.removeAttribute('inert');
+        if (state.ariaHidden === null) state.item.removeAttribute('aria-hidden');
+        else state.item.setAttribute('aria-hidden', state.ariaHidden);
+      });
+    }
+
+    function completeIntro() {
+      if (finished) return;
+      finished = true;
+      timers.forEach(function (timer) { window.clearTimeout(timer); });
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      introOverlay.hidden = true;
+      body.style.overflow = originalOverflow;
+      restoreNavigation();
+      body.classList.remove('intro-active', 'intro-booting');
+      body.classList.add('intro-finished');
+      initScrollReveal();
+    }
+
+    function onVisibilityChange() {
+      if (document.visibilityState === 'visible') completeIntro();
+    }
+
+    body.classList.add('intro-booting', 'intro-active');
+    body.style.overflow = 'hidden';
+    navItems.forEach(function (state) {
+      state.item.setAttribute('inert', '');
+      state.item.setAttribute('aria-hidden', 'true');
+    });
+    introOverlay.hidden = false;
+    introOverlay.style.transitionDuration = exitDuration + 'ms';
+    lines.forEach(function (line, index) {
+      line.style.animationDelay = (initialDelay + index * stagger) + 'ms';
+      line.style.animationDuration = lineDuration + 'ms';
+    });
+    if (underline) underline.style.transitionDuration = underlineDuration + 'ms';
+    window.requestAnimationFrame(function () { introOverlay.classList.add('is-playing'); });
+    document.addEventListener('visibilitychange', onVisibilityChange);
+
+    later(function () {
+      if (underline) underline.classList.add('is-visible');
+    }, underlineAt);
+    later(function () {
+      if (finished || leaving) return;
+      leaving = true;
+      introOverlay.classList.add('is-leaving');
+      later(completeIntro, exitDuration);
+    }, underlineAt + exitDelay);
+  }
+
+  startIntro();
 
   function openSidebar() {
     body.classList.add('sidebar-open');

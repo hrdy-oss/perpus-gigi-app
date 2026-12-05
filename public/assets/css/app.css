@@ -46,7 +46,7 @@
 
 *, *::before, *::after { box-sizing: border-box; }
 
-html { scroll-behavior: smooth; scroll-padding-top: 88px; }
+html { scroll-behavior: smooth; scroll-padding-top: 88px; scrollbar-gutter: stable; }
 
 body {
   margin: 0;
@@ -106,6 +106,125 @@ code {
   transition: transform .18s ease;
 }
 .skip-link:focus { transform: none; color: var(--brand-green); }
+
+/* -------------------------- HOMEPAGE INTRO ------------------------------- */
+.intro-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  padding: 24px;
+  background: var(--brand-green);
+  color: #fff;
+  opacity: 1;
+  transition: opacity .5s ease-in-out;
+}
+.intro-overlay.is-leaving { opacity: 0; }
+.intro-glow {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(circle at 50% 42%, rgba(252, 220, 42, .2), transparent 62%);
+}
+.intro-content { position: relative; width: 100%; max-width: 760px; text-align: center; }
+.intro-line { opacity: 0; transform: translateY(28px); }
+.intro-overlay.is-playing .intro-line { animation: intro-fade-up .65s cubic-bezier(.22, 1, .36, 1) both; }
+.intro-mark {
+  width: 48px;
+  height: 48px;
+  display: grid;
+  place-items: center;
+  margin: 0 auto 22px;
+  border: 1px solid rgba(252, 220, 42, .55);
+  border-radius: 50%;
+  color: var(--brand-yellow);
+}
+.intro-eyebrow {
+  display: block;
+  margin-bottom: 20px;
+  color: rgba(255, 255, 255, .72);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: .22em;
+  text-transform: uppercase;
+}
+.intro-title {
+  display: block;
+  color: #fff;
+  font-family: var(--font-display);
+  font-size: clamp(35px, 8vw, 72px);
+  font-weight: 800;
+  line-height: 1.04;
+  letter-spacing: -.05em;
+}
+.intro-subline {
+  display: block;
+  max-width: 420px;
+  margin: 22px auto 0;
+  color: rgba(255, 255, 255, .76);
+  font-size: 13px;
+  line-height: 1.65;
+}
+.intro-underline {
+  display: block;
+  width: 11rem;
+  height: 2px;
+  margin: 36px auto 0;
+  border-radius: 999px;
+  background: linear-gradient(90deg, transparent, var(--brand-yellow), transparent);
+  opacity: 0;
+  transform: scaleX(0);
+  transition: opacity .7s cubic-bezier(.22, 1, .36, 1), transform .7s cubic-bezier(.22, 1, .36, 1);
+}
+.intro-underline.is-visible { opacity: 1; transform: scaleX(1); }
+body.intro-active [data-intro-nav] { opacity: 0; pointer-events: none; }
+body.intro-active .topbar[data-intro-nav] { transform: translateY(-16px); }
+.sidebar[data-intro-nav] { transition: transform .26s cubic-bezier(.2, .7, .3, 1), opacity .3s ease; }
+.topbar[data-intro-nav] { transition: opacity .5s ease, transform .5s ease; }
+body.intro-booting [data-intro-hero-item] { opacity: 0; transform: translateY(20px); }
+body.intro-finished [data-intro-hero-item] { animation: intro-fade-up .6s ease-out both; animation-delay: calc(150ms + var(--intro-index, 0) * 120ms); }
+
+@keyframes intro-fade-up {
+  from { opacity: 0; transform: translateY(28px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* Sections reveal when they enter or leave the viewport. */
+body.has-scroll-reveal [data-scroll-reveal] {
+  opacity: 0;
+  transform: translateY(20px);
+  transition: opacity .45s ease-in, transform .45s ease-in;
+}
+body.has-scroll-reveal [data-scroll-reveal].is-visible {
+  opacity: 1;
+  transform: translateY(0);
+  transition-duration: .6s;
+  transition-timing-function: ease-out;
+  transition-delay: var(--reveal-delay, 0ms);
+}
+
+@media (min-width: 640px) {
+  .intro-underline { width: 15rem; }
+}
+@media (max-width: 360px) {
+  .intro-content { padding: 0 4px; }
+  .intro-eyebrow { font-size: 9px; letter-spacing: .16em; }
+  .intro-title { font-size: clamp(31px, 10.5vw, 38px); }
+  .intro-subline { font-size: 12px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .intro-overlay.is-playing .intro-line { animation: none; opacity: 1; transform: none; }
+  .intro-underline { transition-duration: .15s !important; }
+  body.intro-finished [data-intro-hero-item] { animation-duration: .15s; animation-delay: 0ms; }
+  body.has-scroll-reveal [data-scroll-reveal],
+  body.has-scroll-reveal [data-scroll-reveal].is-visible {
+    transform: none;
+    transition-duration: .15s;
+    transition-delay: 0ms;
+  }
+}
 
 /* ---------------------------------- SHELL --------------------------------- */
 .app-shell {
